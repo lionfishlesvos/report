@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="el">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="robots" content="noindex, nofollow">
+<title>Lionfish Invaders</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #04141a; overflow: hidden; touch-action: none; -webkit-user-select: none; user-select: none; }
+  #wrap { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
+  canvas { display: block; image-rendering: pixelated; image-rendering: crisp-edges; }
+  #close { position: fixed; top: 10px; right: 12px; z-index: 2; width: 44px; height: 44px; border-radius: 50%;
+           border: 2px solid #8FC3BA; background: rgba(4, 20, 26, .65); color: #fff; text-decoration: none;
+           font: 700 22px/40px "Courier New", monospace; text-align: center; }
+</style>
+</head>
+<body>
+<div id="wrap"><canvas id="game" width="360" height="640"></canvas></div>
+<a id="close" href="index.html#info" aria-label="Close">&#10005;</a>
+<script>
+/*
+  Lionfish Invaders – hidden arcade game (opened by clicking the hunting-lionfish picture on "Learn more").
+  One difficulty that grows level by level, on a tour around Lesvos. After the last level the tour starts
+  again, faster. Change the numbers in LEVELS to make a level easier or harder.
+*/
+(function () {
+  "use strict";
+
+  // ===== Levels ======================================================================================
+  // rows/cols: lionfish grid · speed: sideways speed · drop: how much the grid goes down at each edge
+  // natives: local fish mixed in the grid (do not hit them) · spines: how often lionfish shoot spines
+  // reload: frames between two harpoons · boss: hits needed for the big lionfish (0 = no boss)
+  // zigzag: the grid changes direction at random · murky: cloudy water, you see only near the diver
+  var LEVELS = [
+    { en: "Mytilene",          el: "Μυτιλήνη",          rows: 2, cols: 6, speed: 0.35, drop: 10, natives: 0, spines: 0,     reload: 22 },
+    { en: "Thermi",            el: "Θερμή",             rows: 3, cols: 6, speed: 0.40, drop: 10, natives: 0, spines: 0,     reload: 22 },
+    { en: "Mantamados",        el: "Μανταμάδος",        rows: 3, cols: 6, speed: 0.45, drop: 11, natives: 2, spines: 0,     reload: 22 },
+    { en: "Skala Sykamineas",  el: "Σκάλα Συκαμινέας",  rows: 3, cols: 7, speed: 0.55, drop: 11, natives: 2, spines: 0,     reload: 22 },
+    { en: "Eftalou",           el: "Εφταλού",           rows: 3, cols: 7, speed: 0.60, drop: 12, natives: 3, spines: 0,     reload: 32 },
+    { en: "Molyvos",           el: "Μόλυβος",           rows: 3, cols: 7, speed: 0.60, drop: 12, natives: 3, spines: 0.006, reload: 30 },
+    { en: "Petra",             el: "Πέτρα",             rows: 4, cols: 7, speed: 0.65, drop: 12, natives: 5, spines: 0.007, reload: 30 },
+    { en: "Anaxos",            el: "Άναξος",            rows: 4, cols: 7, speed: 0.70, drop: 15, natives: 5, spines: 0.008, reload: 30 },
+    { en: "Gavathas",          el: "Γαβαθάς",           rows: 4, cols: 7, speed: 0.75, drop: 15, natives: 5, spines: 0.013, reload: 30 },
+    { en: "Sigri",             el: "Σίγρι",             rows: 2, cols: 6, speed: 0.75, drop: 12, natives: 3, spines: 0.010, reload: 28, boss: 12 },
+    { en: "Skala Eresou",      el: "Σκάλα Ερεσού",      rows: 4, cols: 7, speed: 0.80, drop: 15, natives: 6, spines: 0.013, reload: 28, zigzag: true },
+    { en: "Gulf of Kalloni",   el: "Κόλπος Καλλονής",   rows: 4, cols: 7, speed: 0.80, drop: 15, natives: 6, spines: 0.013, reload: 28, murky: true },
+    { en: "Vatera",            el: "Βατερά",            rows: 5, cols: 7, speed: 0.90, drop: 16, natives: 6, spines: 0.016, reload: 28 },
+    { en: "Plomari",           el: "Πλωμάρι",           rows: 5, cols: 7, speed: 1.00, drop: 16, natives: 7, spines: 0.018, reload: 28, zigzag: true },
+    { en: "Gulf of Gera",      el: "Κόλπος Γέρας",      rows: 3, cols: 7, speed: 0.95, drop: 14, natives: 5, spines: 0.020, reload: 26, boss: 20 }
+  ];
+  var LOOP_FASTER = 1.15;           // each new tour of the island is 15% faster
+  var START_LIVES = 3, MAX_LIVES = 5;
+  var POINTS = { lionfish: 10, boss: 200, native: -50, bubble: 25 };
+
+  // ===== Words on screen (Greek or English, as chosen on the website) ================================
+  var lang = "el";
+  try { lang = localStorage.getItem("lionfish-lang") || "el"; } catch (e) {}
+  var WORDS = {
+    el: { title1: "ΕΙΣΒΟΛΗ", title2: "ΛΕΟΝΤΟΨΑΡΩΝ", start: "ΑΓΓΙΞΤΕ ΓΙΑ ΕΝΑΡΞΗ", level: "ΕΠΙΠΕΔΟ", over: "ΤΕΛΟΣ ΠΑΙΧΝΙΔΙΟΥ", score: "ΣΚΟΡ", hi: "ΡΕΚΟΡ" },
+    en: { title1: "LIONFISH", title2: "INVADERS", start: "TAP OR PRESS SPACE", level: "LEVEL", over: "GAME OVER", score: "SCORE", hi: "HI" }
+  };
+  var W = WORDS[lang] || WORDS.el;
+
+  // ===== Pixel sprites ================================================================================
+  var PAL = { R: "#D2462E", W: "#F7EDE0", O: "#F0A35E", K: "#14181A", G: "#7A5230", g: "#B08355",
+              Y: "#F2C94C", S: "#C7D2D6", B: "#5BC0EB", T: "#2EA39A", M: "#9AA3A8", D: "#3A2A1C" };
+  var SPR = {
+    lion1: ["...O.O.O.O....", "..OROROROR....", ".RWRWRWRWRWR..", "RWRWRWRWRWRWR.", "WRWRWRWRWRKWRR",
+            "RWRWRWRWRWRWR.", ".RWRWRWRWRWR..", "..OROROROR.R..", "...O.O.O.O...."],
+    lion2: ["..O.O.O.O.....", ".O.OROROROR...", ".RWRWRWRWRWR..", "RWRWRWRWRWRWR.", "WRWRWRWRWRKWRR",
+            "RWRWRWRWRWRWR.", ".RWRWRWRWRWR..", ".O.OROROR.R...", "..O.O.O.O....."],
+    grouper: [".....gggg.....", "...gGGGGGGg...", "..gGgGGgGGGg..", "GgGGGGGGGGKGGg", "GGGGgGGgGGGGGG",
+              "GgGGGGGGGGGGg.", "..gGGgGGgGGg..", "...gGGGGGGg...", ".....gggg....."],
+    salema: ["..............", "....SSSSSS....", "..SYSYSYSYSS..", "YSSYSYSYSYSKSS", "SYSYSYSYSYSSSY",
+             "YSSYSYSYSYSSS.", "..SYSYSYSYSS..", "....SSSSSS....", ".............."],
+    diver: ["....MM....", "....MM....", "...KKKK...", "...KBBK...", "..KKKKKK..", ".YKKKKKKY.",
+            ".K.KKKK.K.", "...KKKK...", "...K..K...", "..TT..TT..", "..TT..TT.."]
+  };
+  function drawSprite(map, cx, cy, s, flip) {
+    var h = map.length, w = map[0].length, x0 = Math.round(cx - (w * s) / 2), y0 = Math.round(cy - (h * s) / 2);
+    for (var r = 0; r < h; r++) for (var c = 0; c < w; c++) {
+      var ch = map[r][flip ? w - 1 - c : c];
+      if (ch !== ".") { ctx.fillStyle = PAL[ch]; ctx.fillRect(x0 + c * s, y0 + r * s, s, s); }
+    }
+  }
+
+  // ===== Canvas and controls ==========================================================================
+  var cv = document.getElementById("game"), ctx = cv.getContext("2d"), VW = 360, VH = 640, scale = 1;
+  function fit() {
+    scale = Math.min(window.innerWidth / VW, window.innerHeight / VH);
+    cv.style.width = Math.floor(VW * scale) + "px"; cv.style.height = Math.floor(VH * scale) + "px";
+  }
+  window.addEventListener("resize", fit); fit();
+
+  var keys = {}, pointer = { down: false, x: null };
+  window.addEventListener("keydown", function (e) {
+    if (["ArrowLeft", "ArrowRight", "ArrowUp", " ", "a", "d"].indexOf(e.key) >= 0) e.preventDefault();
+    keys[e.key] = true; anyInput();
+  });
+  window.addEventListener("keyup", function (e) { keys[e.key] = false; });
+  function toGame(e) { var r = cv.getBoundingClientRect(); return (e.clientX - r.left) / scale; }
+  cv.addEventListener("pointerdown", function (e) { pointer.down = true; pointer.x = toGame(e); anyInput(); });
+  window.addEventListener("pointermove", function (e) { if (pointer.down) pointer.x = toGame(e); });
+  window.addEventListener("pointerup", function () { pointer.down = false; });
+  window.addEventListener("pointercancel", function () { pointer.down = false; });
+
+  // ===== Game state ===================================================================================
+  var state = "title", t = 0, score = 0, hi = 0, lives = 0, levelIdx = 0, loop = 0, L = LEVELS[0], mult = 1;
+  var grid = [], total = 0, dir = 1, boss = null, harpoons = [], spines = [], bubbles = [], parts = [], banner = 0;
+  var diver = { x: VW / 2, y: 588, inv: 0, cool: 0 };
+  var deco = [];
+  for (var i = 0; i < 18; i++) deco.push({ x: Math.random() * VW, y: Math.random() * VH, r: 1 + Math.random() * 2.5, v: 0.2 + Math.random() * 0.5 });
+  try { hi = parseInt(localStorage.getItem("lionfish-game-hi"), 10) || 0; } catch (e) {}
+
+  function anyInput() {
+    if (state === "title") startGame();
+    else if (state === "over" && t > 50) startGame();
+  }
+  function startGame() { score = 0; lives = START_LIVES; levelIdx = 0; loop = 0; startLevel(); }
+  function startLevel() {
+    L = LEVELS[levelIdx]; mult = Math.pow(LOOP_FASTER, loop);
+    grid = []; dir = 1; harpoons = []; spines = []; bubbles = [];
+    var top = L.boss ? 175 : 95, x0 = (VW - (L.cols - 1) * 42) / 2;
+    for (var r = 0; r < L.rows; r++) for (var c = 0; c < L.cols; c++)
+      grid.push({ x: x0 + c * 42, y: top + r * 34, type: "lion" });
+    var free = grid.slice();
+    for (var n = 0; n < L.natives && free.length > 1; n++) {
+      var k = Math.floor(Math.random() * free.length);
+      free[k].type = n % 2 ? "salema" : "grouper"; free.splice(k, 1);
+    }
+    total = grid.filter(function (f) { return f.type === "lion"; }).length;
+    boss = L.boss ? { x: VW / 2, y: 112, hp: L.boss, t: 0, hit: 0 } : null;
+    state = "banner"; banner = 120;
+  }
+  function burst(x, y, color, n) {
+    for (var i = 0; i < n; i++) parts.push({ x: x, y: y, vx: (Math.random() - .5) * 4, vy: (Math.random() - .5) * 4, life: 30, c: color });
+  }
+  function hitDiver() {
+    if (diver.inv > 0) return;
+    lives--; diver.inv = 100; spines = []; burst(diver.x, diver.y, "#F7EDE0", 18);
+    if (lives <= 0) gameOver();
+  }
+  function gameOver() {
+    state = "over"; t = 0;
+    if (score > hi) { hi = score; try { localStorage.setItem("lionfish-game-hi", String(hi)); } catch (e) {} }
+  }
+
+  // ===== Update ===================================================================================
+  function update() {
+    t++;
+    deco.forEach(function (b) { b.y -= b.v; if (b.y < -5) { b.y = VH + 5; b.x = Math.random() * VW; } });
+    parts = parts.filter(function (p) { p.x += p.vx; p.y += p.vy; p.vy += 0.05; return --p.life > 0; });
+    if (state === "banner") { if (--banner <= 0) state = "play"; return; }
+    if (state !== "play") return;
+
+    // diver
+    var sp = 3.4;
+    if (keys.ArrowLeft || keys.a) diver.x -= sp;
+    if (keys.ArrowRight || keys.d) diver.x += sp;
+    if (pointer.down && pointer.x !== null) { var dx = pointer.x - diver.x; diver.x += Math.max(-4.5, Math.min(4.5, dx)); }
+    diver.x = Math.max(16, Math.min(VW - 16, diver.x));
+    if (diver.inv > 0) diver.inv--;
+    if (diver.cool > 0) diver.cool--;
+    if ((keys[" "] || keys.ArrowUp || pointer.down) && diver.cool <= 0 && harpoons.length < 2) {
+      harpoons.push({ x: diver.x, y: diver.y - 22 }); diver.cool = L.reload;
+    }
+    harpoons.forEach(function (h) { h.y -= 7; });
+    harpoons = harpoons.filter(function (h) { return h.y > -12; });
+
+    // lionfish grid: sideways, down at the edges, faster when fewer are left
+    var lions = grid.filter(function (f) { return f.type === "lion"; });
+    if (grid.length) {
+      var speed = L.speed * mult * (1 + (1 - lions.length / Math.max(total, 1)) * 1.3);
+      if (L.zigzag && Math.random() < 0.004) dir = -dir;
+      var minX = Infinity, maxX = -Infinity;
+      grid.forEach(function (f) { f.x += dir * speed; minX = Math.min(minX, f.x); maxX = Math.max(maxX, f.x); });
+      if (minX < 16 || maxX > VW - 16) { dir = -dir; grid.forEach(function (f) { f.y += L.drop; f.x += dir * speed; }); }
+    }
+    if (lions.some(function (f) { return f.y > diver.y - 34; })) { hitDiver(); if (state === "play") startLevel(); return; }
+
+    // spines from the lowest lionfish of a column, and from the boss
+    if (L.spines && lions.length && Math.random() < L.spines * mult * (1 + loop * 0.3)) {
+      var shooter = lions[Math.floor(Math.random() * lions.length)];
+      lions.forEach(function (f) { if (Math.abs(f.x - shooter.x) < 5 && f.y > shooter.y) shooter = f; });
+      spines.push({ x: shooter.x, y: shooter.y + 12, vy: 2.4 + loop * 0.3 });
+    }
+    if (boss) {
+      boss.t++; if (boss.hit > 0) boss.hit--;
+      boss.x = VW / 2 + Math.sin(boss.t * 0.021 * mult) * 118 + Math.sin(boss.t * 0.09) * 14;
+      boss.y = 112 + Math.sin(boss.t * 0.05) * 12;
+      if (Math.random() < 0.025 * mult) for (var s = -1; s <= 1; s++) spines.push({ x: boss.x + s * 18, y: boss.y + 26, vy: 2.6 + loop * 0.3, vx: s * 0.6 });
+    }
+    spines.forEach(function (s) { s.y += s.vy; s.x += s.vx || 0; });
+    spines = spines.filter(function (s) {
+      if (Math.abs(s.x - diver.x) < 10 && Math.abs(s.y - diver.y) < 16) { hitDiver(); return false; }
+      return s.y < VH + 10;
+    });
+    if (state !== "play") return;
+
+    // oxygen bubble: one more life
+    if (Math.random() < 0.0012) bubbles.push({ x: 30 + Math.random() * (VW - 60), y: -12, t: 0 });
+    bubbles.forEach(function (b) { b.y += 1.1; b.t++; });
+    bubbles = bubbles.filter(function (b) {
+      if (Math.abs(b.x + Math.sin(b.t * 0.08) * 6 - diver.x) < 16 && Math.abs(b.y - diver.y) < 18) {
+        if (lives < MAX_LIVES) lives++; else score += POINTS.bubble;
+        burst(b.x, b.y, "#BDE8F5", 10); return false;
+      }
+      return b.y < VH + 12;
+    });
+
+    // harpoon hits
+    harpoons = harpoons.filter(function (h) {
+      for (var i = 0; i < grid.length; i++) {
+        var f = grid[i];
+        if (Math.abs(h.x - f.x) < 14 && Math.abs(h.y - f.y) < 11) {
+          if (f.type === "lion") { score += POINTS.lionfish; burst(f.x, f.y, "#D2462E", 12); }
+          else { score = Math.max(0, score + POINTS.native); burst(f.x, f.y, "#F2C94C", 12); }
+          grid.splice(i, 1); return false;
+        }
+      }
+      if (boss && Math.abs(h.x - boss.x) < 34 && Math.abs(h.y - boss.y) < 22) {
+        boss.hp--; boss.hit = 6; burst(h.x, h.y, "#F7EDE0", 6);
+        if (boss.hp <= 0) { score += POINTS.boss; burst(boss.x, boss.y, "#D2462E", 40); boss = null; }
+        return false;
+      }
+      return true;
+    });
+
+    // level done: no lionfish and no boss left (local fish can stay)
+    if (!grid.some(function (f) { return f.type === "lion"; }) && !boss) {
+      levelIdx++;
+      if (levelIdx >= LEVELS.length) { levelIdx = 0; loop++; }
+      startLevel();
+    }
+  }
+
+  // ===== Drawing ==================================================================================
+  function txt(s, x, y, size, color, align) {
+    ctx.font = "bold " + size + "px 'Courier New', monospace"; ctx.textAlign = align || "center";
+    ctx.fillStyle = "#04141a"; ctx.fillText(s, x + 2, y + 2);
+    ctx.fillStyle = color; ctx.fillText(s, x, y);
+  }
+  function pad(n) { return ("000000" + n).slice(-6); }
+
+  function drawSea() {
+    var g = ctx.createLinearGradient(0, 0, 0, VH);
+    g.addColorStop(0, "#0f5266"); g.addColorStop(1, "#05222c");
+    ctx.fillStyle = g; ctx.fillRect(0, 0, VW, VH);
+    ctx.fillStyle = "rgba(255,255,255,0.035)";
+    for (var i = 0; i < 4; i++) {
+      var x = ((i * 110 + t * 0.15) % (VW + 120)) - 60;
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x + 40, 0); ctx.lineTo(x + 120, VH); ctx.lineTo(x + 60, VH); ctx.fill();
+    }
+    deco.forEach(function (b) { ctx.strokeStyle = "rgba(190,232,245,0.35)"; ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.stroke(); });
+    ctx.fillStyle = "#c9b27a"; ctx.fillRect(0, 618, VW, 22);
+    ctx.fillStyle = "#b39a63"; for (var s = 0; s < VW; s += 12) ctx.fillRect(s + ((s / 12) % 2) * 4, 624 + ((s / 12) % 3) * 4, 4, 2);
+    ctx.strokeStyle = "#2f6b3a"; ctx.lineWidth = 3;
+    for (var p = 8; p < VW; p += 26) {
+      for (var k = 0; k < 3; k++) {
+        var sw = Math.sin(t * 0.03 + p + k) * 5;
+        ctx.beginPath(); ctx.moveTo(p + k * 5, 620); ctx.quadraticCurveTo(p + k * 5 + sw, 604, p + k * 5 + sw * 1.6, 590 - k * 4); ctx.stroke();
+      }
+    }
+    ctx.lineWidth = 1;
+  }
+
+  function drawWorld() {
+    var fr = Math.floor(t / 24) % 2;
+    grid.forEach(function (f) {
+      if (f.type === "lion") drawSprite(fr ? SPR.lion1 : SPR.lion2, f.x, f.y, 2, dir < 0);
+      else drawSprite(SPR[f.type], f.x, f.y, 2, dir < 0);
+    });
+    if (boss) {
+      drawSprite(fr ? SPR.lion1 : SPR.lion2, boss.x, boss.y, 5, Math.cos(boss.t * 0.021 * mult) < 0);
+      if (boss.hit) { ctx.fillStyle = "rgba(255,255,255,0.35)"; ctx.fillRect(boss.x - 35, boss.y - 23, 70, 46); }
+      ctx.fillStyle = "#04141a"; ctx.fillRect(VW / 2 - 60, 64, 120, 6);
+      ctx.fillStyle = "#D2462E"; ctx.fillRect(VW / 2 - 60, 64, 120 * boss.hp / L.boss, 6);
+    }
+    bubbles.forEach(function (b) {
+      var x = b.x + Math.sin(b.t * 0.08) * 6;
+      ctx.fillStyle = "rgba(189,232,245,0.25)"; ctx.strokeStyle = "#BDE8F5"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(x, b.y, 10, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#fff"; ctx.fillRect(x - 5, b.y - 6, 3, 3); ctx.lineWidth = 1;
+    });
+    ctx.fillStyle = "#E9EEF0";
+    harpoons.forEach(function (h) { ctx.fillRect(h.x - 1, h.y, 2, 14); ctx.fillRect(h.x - 3, h.y, 6, 2); ctx.fillRect(h.x - 2, h.y - 2, 4, 2); });
+    ctx.fillStyle = "#F7EDE0";
+    spines.forEach(function (s) { ctx.fillRect(s.x - 1, s.y - 5, 2, 10); ctx.fillStyle = "#D2462E"; ctx.fillRect(s.x - 1, s.y + 3, 2, 3); ctx.fillStyle = "#F7EDE0"; });
+    if (!(diver.inv > 0 && Math.floor(diver.inv / 6) % 2)) drawSprite(SPR.diver, diver.x, diver.y, 3);
+    parts.forEach(function (p) { ctx.fillStyle = p.c; ctx.fillRect(p.x, p.y, 3, 3); });
+    if (L.murky && state === "play") {
+      var g = ctx.createRadialGradient(diver.x, diver.y - 60, 60, diver.x, diver.y - 60, 230);
+      g.addColorStop(0, "rgba(10,40,35,0)"); g.addColorStop(1, "rgba(10,40,35,0.94)");
+      ctx.fillStyle = g; ctx.fillRect(0, 0, VW, VH);
+    }
+  }
+
+  function drawHud() {
+    ctx.fillStyle = "rgba(4,20,26,0.55)"; ctx.fillRect(0, 0, VW, 54);
+    txt(W.score + " " + pad(score), 10, 22, 14, "#F7EDE0", "left");
+    txt(W.hi + " " + pad(Math.max(hi, score)), 10, 42, 14, "#8FC3BA", "left");
+    for (var i = 0; i < lives; i++) drawSprite(SPR.diver, 290 - i * 18, 32, 1.4);
+  }
+
+  function draw() {
+    drawSea();
+    if (state === "title") {
+      drawSprite(Math.floor(t / 24) % 2 ? SPR.lion1 : SPR.lion2, VW / 2, 250, 9);
+      txt(W.title1, VW / 2, 120, 34, "#F2C94C");
+      txt(W.title2, VW / 2, 160, 34, "#D2462E");
+      if (Math.floor(t / 30) % 2) txt(W.start, VW / 2, 400, 16, "#F7EDE0");
+      txt(W.hi + " " + pad(hi), VW / 2, 450, 14, "#8FC3BA");
+      drawSprite(SPR.diver, VW / 2, 560, 4);
+      return;
+    }
+    drawWorld();
+    drawHud();
+    if (state === "banner") {
+      ctx.fillStyle = "rgba(4,20,26,0.75)"; ctx.fillRect(20, 270, VW - 40, 96);
+      txt(W.level + " " + (levelIdx + 1 + loop * LEVELS.length), VW / 2, 308, 22, "#F2C94C");
+      txt((L[lang] || L.el).toUpperCase(), VW / 2, 344, 17, "#F7EDE0");
+    }
+    if (state === "over") {
+      ctx.fillStyle = "rgba(4,20,26,0.75)"; ctx.fillRect(20, 250, VW - 40, 130);
+      txt(W.over, VW / 2, 300, 24, "#D2462E");
+      txt(W.score + " " + pad(score), VW / 2, 336, 16, "#F7EDE0");
+      if (t > 50 && Math.floor(t / 30) % 2) txt(W.start, VW / 2, 366, 13, "#8FC3BA");
+    }
+  }
+
+  // ===== Loop (60 steps per second, whatever the screen) ================================================
+  var last = performance.now(), acc = 0;
+  function frame(now) {
+    acc += Math.min(100, now - last); last = now;
+    while (acc >= 1000 / 60) { update(); acc -= 1000 / 60; }
+    draw();
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

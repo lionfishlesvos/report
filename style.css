@@ -202,3 +202,7 @@ img { max-width: 100%; height: auto; }
 @media (max-width: 420px) {
   .stack-phone { grid-template-columns: 1fr; }
 }
+
+/* hidden link to the game: looks like a normal picture */
+.egg { display: block; cursor: default; }
+.egg:focus-visible { outline: none; }

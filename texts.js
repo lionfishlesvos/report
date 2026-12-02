@@ -105,7 +105,7 @@ window.TEXTS = {
           <div class="fact"><span class="icon icon-nofish"></span><p><strong>No predators:</strong> in the Mediterranean it has virtually no natural predators.</p></div>
           <div class="fact"><span class="icon icon-noeye"></span><p>Other fish do not yet recognise it as a predator.</p></div>
         </div>
-        <img class="info-img small" src="assets/lionfish-hunting.webp" alt="Lionfish hunting a shoal of small fish">
+        <a class="egg" href="game.html"><img class="info-img small" src="assets/lionfish-hunting.webp" alt="Lionfish hunting a shoal of small fish"></a>
       </section>
       <section class="info-sec">
         <h2>The chronicle of the invasion</h2>
@@ -262,7 +262,7 @@ window.TEXTS = {
           <div class="fact"><span class="icon icon-nofish"></span><p><strong>Απουσία θηρευτών:</strong> στη Μεσόγειο δεν έχει σχεδόν κανέναν φυσικό θηρευτή.</p></div>
           <div class="fact"><span class="icon icon-noeye"></span><p>Τα άλλα ψάρια δεν το αναγνωρίζουν ακόμη ως θηρευτή.</p></div>
         </div>
-        <img class="info-img small" src="assets/lionfish-hunting.webp" alt="Λεοντόψαρο που κυνηγά κοπάδι μικρών ψαριών">
+        <a class="egg" href="game.html"><img class="info-img small" src="assets/lionfish-hunting.webp" alt="Λεοντόψαρο που κυνηγά κοπάδι μικρών ψαριών"></a>
       </section>
       <section class="info-sec">
         <h2>Το χρονικό της εισβολής</h2>
