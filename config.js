@@ -20,7 +20,7 @@ window.CONFIG = {
 
   // Maximum number of photos per report. Keep it the same as MAX_PHOTOS in Code.gs.
   // The texts "up to ..." on the form follow this number automatically.
-  MAX_PHOTOS: 10,
+  MAX_PHOTOS: 5,
 
   // Starting view of the map: centre of Lesvos and zoom level.
   MAP_CENTER: [39.2, 26.3],
