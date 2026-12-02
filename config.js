@@ -14,8 +14,8 @@ window.CONFIG = {
 
   // Phone number and email shown in "Prefer to call or write to report?".
   // PHONE_LINK is the number without spaces, used to start the call.
-  PHONE_DISPLAY: "00306883221",
-  PHONE_LINK: "",
+  PHONE_DISPLAY: "00306986883221",
+  PHONE_LINK: "00306986883221",
   EMAIL: "lionfish.lesvos@gmail.com",
 
   // Maximum number of photos per report. Keep it the same as MAX_PHOTOS in Code.gs.
