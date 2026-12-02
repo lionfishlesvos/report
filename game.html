@@ -28,7 +28,7 @@
 
   // ===== Levels ======================================================================================
   // rows/cols: lionfish grid · speed: sideways speed · drop: how much the grid goes down at each edge
-  // natives: local fish mixed in the grid (do not hit them) · spines: how often lionfish shoot spines
+  // natives: local fish mixed in the grid (hitting one costs a life and 50 points) · spines: how often lionfish shoot spines
   // reload: frames between two harpoons · boss: hits needed for the big lionfish (0 = no boss)
   // zigzag: the grid changes direction at random · murky: cloudy water, you see only near the diver
   var LEVELS = [
@@ -214,7 +214,7 @@
         var f = grid[i];
         if (Math.abs(h.x - f.x) < 14 && Math.abs(h.y - f.y) < 11) {
           if (f.type === "lion") { score += POINTS.lionfish; burst(f.x, f.y, "#D2462E", 12); }
-          else { score = Math.max(0, score + POINTS.native); burst(f.x, f.y, "#F2C94C", 12); }
+          else { score = Math.max(0, score + POINTS.native); burst(f.x, f.y, "#F2C94C", 12); lives--; diver.inv = Math.max(diver.inv, 60); if (lives <= 0) gameOver(); }
           grid.splice(i, 1); return false;
         }
       }
@@ -226,6 +226,7 @@
       return true;
     });
 
+    if (state !== "play") return;
     // level done: no lionfish and no boss left (local fish can stay)
     if (!grid.some(function (f) { return f.type === "lion"; }) && !boss) {
       levelIdx++;
