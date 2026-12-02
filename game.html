@@ -63,7 +63,7 @@
 
   // ===== Pixel sprites ================================================================================
   var PAL = { R: "#D2462E", W: "#F7EDE0", O: "#F0A35E", K: "#14181A", G: "#7A5230", g: "#B08355",
-              Y: "#F2C94C", S: "#C7D2D6", B: "#5BC0EB", T: "#2EA39A", M: "#9AA3A8", D: "#3A2A1C" };
+              Y: "#F2C94C", S: "#C7D2D6", B: "#5BC0EB", T: "#2EA39A", M: "#9AA3A8", D: "#3A2A1C", k: "#3B4E57" };
   var SPR = {
     lion1: ["...O.O.O.O....", "..OROROROR....", ".RWRWRWRWRWR..", "RWRWRWRWRWRWR.", "WRWRWRWRWRKWRR",
             "RWRWRWRWRWRWR.", ".RWRWRWRWRWR..", "..OROROROR.R..", "...O.O.O.O...."],
@@ -73,8 +73,9 @@
               "GgGGGGGGGGGGg.", "..gGGgGGgGGg..", "...gGGGGGGg...", ".....gggg....."],
     salema: ["..............", "....SSSSSS....", "..SYSYSYSYSS..", "YSSYSYSYSYSKSS", "SYSYSYSYSYSSSY",
              "YSSYSYSYSYSSS.", "..SYSYSYSYSS..", "....SSSSSS....", ".............."],
-    diver: ["....MM....", "....MM....", "...KKKK...", "...KBBK...", "..KKKKKK..", ".YKKKKKKY.",
-            ".K.KKKK.K.", "...KKKK...", "...K..K...", "..TT..TT..", "..TT..TT.."]
+    // spearfisher seen from behind: snorkel, mask strap, speargun held up, weight belt, long fins (2 kick frames)
+    diver:  [".......S.....", ".......S.....", "...O...S.....", "...O..SDS....", "...OKK.D.....", "...KkkKD.....", "...KTTKD.....", "...KkkKD.....", "..KKKKKKK....", ".KkKkkKKDK...", ".K.KkkK.D....", ".K.KkkK.D....", "...MMMM......", "...Kk.kK.....", "...KK.KK.....", "..YYY.YYY....", "..YYY.YYY....", "..YYY.YYY....", ".YYYY.YYYY...", ".YYYY.YYYY...", ".YY.Y.Y.YY..."],
+    diver2: [".......S.....", ".......S.....", "...O...S.....", "...O..SDS....", "...OKK.D.....", "...KkkKD.....", "...KTTKD.....", "...KkkKD.....", "..KKKKKKK....", ".KkKkkKKDK...", ".K.KkkK.D....", ".K.KkkK.D....", "...MMMM......", "...Kk..kK....", "..KK...KK....", ".YYY....YYY..", ".YYY....YYY..", ".YYY....YYY..", "YYYY....YYYY.", "YYYY....YYYY.", "YY.Y....Y.YY."]
   };
   function drawSprite(map, cx, cy, s, flip) {
     var h = map.length, w = map[0].length, x0 = Math.round(cx - (w * s) / 2), y0 = Math.round(cy - (h * s) / 2);
@@ -107,7 +108,8 @@
   // ===== Game state ===================================================================================
   var state = "title", t = 0, score = 0, hi = 0, lives = 0, levelIdx = 0, loop = 0, L = LEVELS[0], mult = 1;
   var grid = [], total = 0, dir = 1, boss = null, harpoons = [], spines = [], bubbles = [], parts = [], banner = 0;
-  var diver = { x: VW / 2, y: 588, inv: 0, cool: 0 };
+  var diver = { x: VW / 2, y: 586, inv: 0, cool: 0 };
+  var fx = [], clearT = 0;   // fx: bubbles of the happy diver when a level is cleared
   var deco = [];
   for (var i = 0; i < 18; i++) deco.push({ x: Math.random() * VW, y: Math.random() * VH, r: 1 + Math.random() * 2.5, v: 0.2 + Math.random() * 0.5 });
   try { hi = parseInt(localStorage.getItem("lionfish-game-hi"), 10) || 0; } catch (e) {}
@@ -150,6 +152,13 @@
     t++;
     deco.forEach(function (b) { b.y -= b.v; if (b.y < -5) { b.y = VH + 5; b.x = Math.random() * VW; } });
     parts = parts.filter(function (p) { p.x += p.vx; p.y += p.vy; p.vy += 0.05; return --p.life > 0; });
+    fx = fx.filter(function (b) { b.y -= b.vy; b.t++; return b.y > -10 && b.t < 160; });
+    if (state === "cleared") {   // level cleared: the diver jumps for joy and blows bubbles
+      clearT++;
+      if (clearT % 5 === 0) fx.push({ x: diver.x - 3 + (Math.random() - .5) * 8, y: diver.y - 26 - hop(), r: 2 + Math.random() * 3, vy: 0.9 + Math.random() * 0.9, t: 0 });
+      if (clearT >= 110) { levelIdx++; if (levelIdx >= LEVELS.length) { levelIdx = 0; loop++; } startLevel(); }
+      return;
+    }
     if (state === "banner") { if (--banner <= 0) state = "play"; return; }
     if (state !== "play") return;
 
@@ -162,7 +171,7 @@
     if (diver.inv > 0) diver.inv--;
     if (diver.cool > 0) diver.cool--;
     if ((keys[" "] || keys.ArrowUp || pointer.down) && diver.cool <= 0 && harpoons.length < 2) {
-      harpoons.push({ x: diver.x, y: diver.y - 22 }); diver.cool = L.reload;
+      harpoons.push({ x: diver.x + 3, y: diver.y - 34 }); diver.cool = L.reload;
     }
     harpoons.forEach(function (h) { h.y -= 7; });
     harpoons = harpoons.filter(function (h) { return h.y > -12; });
@@ -192,7 +201,7 @@
     }
     spines.forEach(function (s) { s.y += s.vy; s.x += s.vx || 0; });
     spines = spines.filter(function (s) {
-      if (Math.abs(s.x - diver.x) < 10 && Math.abs(s.y - diver.y) < 16) { hitDiver(); return false; }
+      if (Math.abs(s.x - diver.x) < 11 && Math.abs(s.y - diver.y) < 24) { hitDiver(); return false; }
       return s.y < VH + 10;
     });
     if (state !== "play") return;
@@ -201,7 +210,7 @@
     if (Math.random() < 0.0012) bubbles.push({ x: 30 + Math.random() * (VW - 60), y: -12, t: 0 });
     bubbles.forEach(function (b) { b.y += 1.1; b.t++; });
     bubbles = bubbles.filter(function (b) {
-      if (Math.abs(b.x + Math.sin(b.t * 0.08) * 6 - diver.x) < 16 && Math.abs(b.y - diver.y) < 18) {
+      if (Math.abs(b.x + Math.sin(b.t * 0.08) * 6 - diver.x) < 16 && Math.abs(b.y - diver.y) < 26) {
         if (lives < MAX_LIVES) lives++; else score += POINTS.bubble;
         burst(b.x, b.y, "#BDE8F5", 10); return false;
       }
@@ -229,13 +238,12 @@
     if (state !== "play") return;
     // level done: no lionfish and no boss left (local fish can stay)
     if (!grid.some(function (f) { return f.type === "lion"; }) && !boss) {
-      levelIdx++;
-      if (levelIdx >= LEVELS.length) { levelIdx = 0; loop++; }
-      startLevel();
+      state = "cleared"; clearT = 0; harpoons = []; spines = []; bubbles = [];
     }
   }
 
   // ===== Drawing ==================================================================================
+  function hop() { return state === "cleared" ? Math.abs(Math.sin(clearT * 0.12)) * 22 : 0; }
   function txt(s, x, y, size, color, align) {
     ctx.font = "bold " + size + "px 'Courier New', monospace"; ctx.textAlign = align || "center";
     ctx.fillStyle = "#04141a"; ctx.fillText(s, x + 2, y + 2);
@@ -287,7 +295,11 @@
     harpoons.forEach(function (h) { ctx.fillRect(h.x - 1, h.y, 2, 14); ctx.fillRect(h.x - 3, h.y, 6, 2); ctx.fillRect(h.x - 2, h.y - 2, 4, 2); });
     ctx.fillStyle = "#F7EDE0";
     spines.forEach(function (s) { ctx.fillRect(s.x - 1, s.y - 5, 2, 10); ctx.fillStyle = "#D2462E"; ctx.fillRect(s.x - 1, s.y + 3, 2, 3); ctx.fillStyle = "#F7EDE0"; });
-    if (!(diver.inv > 0 && Math.floor(diver.inv / 6) % 2)) drawSprite(SPR.diver, diver.x, diver.y, 3);
+    var kick = Math.floor(t / 14) % 2 ? SPR.diver : SPR.diver2;
+    if (!(diver.inv > 0 && Math.floor(diver.inv / 6) % 2)) drawSprite(kick, diver.x, diver.y - hop(), 3);
+    ctx.strokeStyle = "#BDE8F5"; ctx.lineWidth = 1.5;
+    fx.forEach(function (b) { ctx.beginPath(); ctx.arc(b.x + Math.sin(b.t * 0.15) * 3, b.y, b.r, 0, Math.PI * 2); ctx.stroke(); });
+    ctx.lineWidth = 1;
     parts.forEach(function (p) { ctx.fillStyle = p.c; ctx.fillRect(p.x, p.y, 3, 3); });
     if (L.murky && state === "play") {
       var g = ctx.createRadialGradient(diver.x, diver.y - 60, 60, diver.x, diver.y - 60, 230);
@@ -300,7 +312,7 @@
     ctx.fillStyle = "rgba(4,20,26,0.55)"; ctx.fillRect(0, 0, VW, 54);
     txt(W.score + " " + pad(score), 10, 22, 14, "#F7EDE0", "left");
     txt(W.hi + " " + pad(Math.max(hi, score)), 10, 42, 14, "#8FC3BA", "left");
-    for (var i = 0; i < lives; i++) drawSprite(SPR.diver, 290 - i * 18, 32, 1.4);
+    for (var i = 0; i < lives; i++) drawSprite(SPR.diver, 290 - i * 20, 28, 1.2);
   }
 
   function draw() {
