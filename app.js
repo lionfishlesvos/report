@@ -155,7 +155,7 @@
 
   // Shows the big box when there are no photos, otherwise the small pictures with a "+" tile.
   function renderPhotos() {
-    var grid = document.getElementById("photo-grid"), add = document.getElementById("photo-add");
+    var grid = document.getElementById("photo-grid"), add = document.getElementById("photo-add-cam");
     grid.querySelectorAll(".thumb").forEach(function (el) { el.remove(); });
     state.photos.forEach(function (src, i) {
       var box = document.createElement("div"); box.className = "thumb";
@@ -169,7 +169,9 @@
     var has = state.photos.length > 0;
     document.getElementById("photo-drop").hidden = has;
     grid.hidden = !has;
-    add.hidden = state.photos.length >= maxPhotos();
+    var full = state.photos.length >= maxPhotos();
+    add.hidden = full;
+    document.getElementById("photo-add").hidden = full;
   }
 
   /* ---------------- fish sections (step 5) ---------------- */
@@ -294,10 +296,13 @@
     document.querySelectorAll(".lang button").forEach(function (b) {
       b.addEventListener("click", function () { setLang(b.dataset.lang); });
     });
-    var photoInput = document.getElementById("photo");
-    photoInput.addEventListener("change", function () {
-      addPhotos(photoInput.files);
-      photoInput.value = "";                       // so the same file can be chosen again after removing it
+    // Both inputs (camera and gallery) add to the same list of photos.
+    ["photo", "photo-cam"].forEach(function (id) {
+      var photoInput = document.getElementById(id);
+      photoInput.addEventListener("change", function () {
+        addPhotos(photoInput.files);
+        photoInput.value = "";                     // so the same file can be chosen again after removing it
+      });
     });
     // On a computer, photos can also be dragged onto the box or the grid.
     ["photo-drop", "photo-grid"].forEach(function (id) {
